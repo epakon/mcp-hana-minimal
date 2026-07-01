@@ -1,0 +1,8 @@
+# Sensitive authentication data
+.env
+
+# Python
+__pycache__/
+
+# Logs
+hana_mcp_server.log

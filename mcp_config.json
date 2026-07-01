@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "hana-mcp-minimal": {
+      "command": "python3",
+      "args": ["/Users/<user>/workspace/hana-mcp-minimal/hana_mcp_server.py"],
+      "env": {
+        "HANA_HOST": "your-hana-host.com",
+        "HANA_PORT": "your-port",
+        "HANA_USER": "your-username",
+        "HANA_PASSWORD": "your-password",
+        "HANA_DATABASE": "your-database",
+        "HANA_ENCRYPT": "true",
+        "HANA_VALIDATE_CERT": "false"
+      }
+    }
+  }
+}
