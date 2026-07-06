@@ -158,4 +158,6 @@ SELECT * FROM SYS.OBJECT_DEPENDENCIES WHERE BASE_OBJECT_NAME = 'YOUR_OBJECT';
 
 ## License
 
-MIT License - feel free to modify and distribute.
+[GNU General Public License v3.0](LICENSE). Forks and redistributed modified versions must be released under the same license, with source code made available to recipients.
+
+Note: this project depends on `hdbcli`, SAP's official HANA Python client, which is distributed under the proprietary SAP Developer License Agreement (not open source) — installed separately by end users via `pip install hdbcli`, and never bundled/redistributed by this repository.
