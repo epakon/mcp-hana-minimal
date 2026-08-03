@@ -15,10 +15,10 @@ from mcp.server import Server, NotificationOptions
 from mcp.server.models import InitializationOptions
 from mcp.server.stdio import stdio_server
 from mcp.types import (
-    CallToolRequest,
+    CallToolRequestParams,
     CallToolResult,
-    ListToolsRequest,
     ListToolsResult,
+    PaginatedRequestParams,
     TextContent,
     Tool,
 )
@@ -47,8 +47,9 @@ logger = logging.getLogger(__name__)
 # Enable native asyncio support for all blocking driver calls
 dbapi.set_async_mode(True)
 
-# Create server instance OUTSIDE class for clean decorators
-server = Server("hana-mcp")
+# Server is constructed further down, once handle_list_tools/handle_call_tool exist —
+# mcp 2.0's Server takes them as constructor callbacks (on_list_tools/on_call_tool)
+# rather than via decorators.
 
 class HANAMCPServer:
     def __init__(self):
@@ -100,7 +101,7 @@ class HANAMCPServer:
         except Exception:
             return False
     
-    async def list_tools(self, request: ListToolsRequest) -> ListToolsResult:
+    async def list_tools(self, params: Optional[PaginatedRequestParams]) -> ListToolsResult:
         """List available tools"""
         tools = [
             Tool(
@@ -153,21 +154,21 @@ class HANAMCPServer:
         ]
         return ListToolsResult(tools=tools)
     
-    async def call_tool(self, request: CallToolRequest) -> CallToolResult:
+    async def call_tool(self, params: CallToolRequestParams) -> CallToolResult:
         """Handle tool calls"""
         try:
-            if request.name == "hana_execute_query":
-                return await self._execute_query(request.arguments)
-            elif request.name == "hana_show_config":
-                return await self._show_config(request.arguments)
-            elif request.name == "hana_test_connection":
-                return await self._test_connection(request.arguments)
-            elif request.name == "hana_cancel_query":
-                return await self._cancel_query(request.arguments)
+            if params.name == "hana_execute_query":
+                return await self._execute_query(params.arguments)
+            elif params.name == "hana_show_config":
+                return await self._show_config(params.arguments)
+            elif params.name == "hana_test_connection":
+                return await self._test_connection(params.arguments)
+            elif params.name == "hana_cancel_query":
+                return await self._cancel_query(params.arguments)
             else:
-                raise ValueError(f"Unknown tool: {request.name}")
+                raise ValueError(f"Unknown tool: {params.name}")
         except Exception as e:
-            logger.error(f"Error executing tool {request.name}: {e}")
+            logger.error(f"Error executing tool {params.name}: {e}")
             return CallToolResult(
                 content=[TextContent(type="text", text=f"Error: {str(e)}")],
                 isError=True
@@ -348,36 +349,33 @@ class HANAMCPServer:
 # Global instance reference
 hana_instance: Optional[HANAMCPServer] = None
 
-# Decorator wrapper functions that delegate to class methods
-@server.list_tools()
-async def handle_list_tools() -> list[Tool]:
-    """Wrapper function with decorator that calls class method"""
-    if hana_instance is None:
-        raise RuntimeError("HANA server instance not initialized")
-    
-    # Call the class method and extract tools from ListToolsResult
-    result = await hana_instance.list_tools(None)  # Pass None as request
-    return result.tools
 
-@server.call_tool()
-async def handle_call_tool(name: str, arguments: dict) -> list[TextContent]:
-    """Wrapper function with decorator that calls class method"""
+# Handler callbacks registered with Server below (mcp 2.0's on_list_tools/on_call_tool
+# contract: (ctx, params) -> ListToolsResult/CallToolResult).
+async def handle_list_tools(ctx, params) -> ListToolsResult:
     if hana_instance is None:
         raise RuntimeError("HANA server instance not initialized")
-    
-    # Create a mock request object
-    from types import SimpleNamespace
-    request = SimpleNamespace(name=name, arguments=arguments)
-    
-    # Call the class method and extract content from CallToolResult
-    result = await hana_instance.call_tool(request)
-    return result.content
+    return await hana_instance.list_tools(params)
+
+
+async def handle_call_tool(ctx, params) -> CallToolResult:
+    if hana_instance is None:
+        raise RuntimeError("HANA server instance not initialized")
+    return await hana_instance.call_tool(params)
+
+
+server = Server(
+    "hana-mcp",
+    on_list_tools=handle_list_tools,
+    on_call_tool=handle_call_tool,
+)
+
 
 async def main():
     """Main entry point"""
     try:
         logger.info("=== MCP Server Starting ===")
-        hana_server = HANAMCPServer()
+        HANAMCPServer()
         logger.info("=== Server instance created ===")
         
         async with stdio_server() as (read_stream, write_stream):

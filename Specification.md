@@ -2,23 +2,23 @@
 *Reverse-engineered from existing `hana_mcp_server.py` code*
 
 ## Project Overview
-Implement a Model Context Protocol (MCP) server that provides SAP HANA database connectivity tools. The server uses a hybrid architecture combining clean decorator syntax with class-based organization for maintainable, production-ready code.
+Implement a Model Context Protocol (MCP) server that provides SAP HANA database connectivity tools. The server uses the `mcp` 2.0 SDK's constructor-callback architecture combined with class-based organization for maintainable, production-ready code.
 
 ## PART 1: MCP SERVER FUNCTIONALITY
 ## 1.1 Core MCP Architecture
 
 ### Server Setup and Configuration
-- Create a **global MCP Server instance** named `"hana-mcp"` outside any class
-- Use the **low-level MCP server approach** for full protocol control
-- Import required MCP types: `CallToolRequest`, `CallToolResult`, `ListToolsRequest`, `ListToolsResult`, `TextContent`, `Tool`
+- Requires `mcp>=2.0.0` — the pre-2.0 SDK exposed `@server.list_tools()`/`@server.call_tool()` decorators on `Server`; 2.0 removed them in favor of constructor callbacks (`on_list_tools`, `on_call_tool`)
+- Construct the **global MCP Server instance** named `"hana-mcp"` outside any class, but only once its callback functions (`handle_list_tools`, `handle_call_tool`) are defined, since they're passed in at construction time
+- Use the **low-level MCP server approach** (`mcp.server.lowlevel.Server` via the `mcp.server` re-export) for full protocol control
+- Import required MCP types: `CallToolRequestParams`, `CallToolResult`, `ListToolsResult`, `PaginatedRequestParams`, `TextContent`, `Tool`
 - Import MCP server components: `Server`, `NotificationOptions`, `InitializationOptions`, `stdio_server`
 - Call `dbapi.set_async_mode(True)` **before** creating the server instance — this enables native coroutines for all blocking driver methods (`connect`, `execute`, `fetchall`, `fetchone`, `cancel`, `close`, etc.) so the event loop is never blocked
 
-### Hybrid Decorator + Class Pattern
-- Create **decorator wrapper functions** that use `@server.list_tools()` and `@server.call_tool()` decorators
-- Store a **global instance reference** (`hana_instance`) to enable decorator access to class methods
-- Implement **delegation pattern** where decorators call corresponding class methods
-- Use `SimpleNamespace` to create mock request objects for class method compatibility
+### Callback + Class Pattern
+- Create **handler callback functions** (`handle_list_tools`, `handle_call_tool`) with signature `(ctx, params) -> ListToolsResult/CallToolResult`, passed to `Server(...)` as `on_list_tools`/`on_call_tool` keyword arguments
+- Store a **global instance reference** (`hana_instance`) to enable callback access to class methods
+- Implement **delegation pattern** where callbacks call corresponding class methods, passing `params` straight through (no request-object shimming needed — `params` already carries `.name`/`.arguments` for call_tool and is `PaginatedRequestParams | None` for list_tools)
 
 ### Environment and Logging Setup
 - Load environment variables using `load_dotenv()` **before any configuration**
@@ -30,17 +30,16 @@ Implement a Model Context Protocol (MCP) server that provides SAP HANA database 
 
 ### MCP Protocol Implementation
 
-#### Tool Registration (`@server.list_tools()`)
-- Return a list of 4 tools: `hana_execute_query`, `hana_show_config`, `hana_test_connection`, `hana_cancel_query`
+#### Tool Registration (`on_list_tools` callback)
+- `handle_list_tools(ctx, params)` delegates to `HANAMCPServer.list_tools(params)`, which returns a `ListToolsResult` wrapping a list of 4 tools: `hana_execute_query`, `hana_show_config`, `hana_test_connection`, `hana_cancel_query`
 - Each tool must have: `name`, `description`, and `inputSchema` (JSON Schema format)
 - Use proper JSON Schema validation for tool parameters
 - Handle runtime errors if HANA instance is not initialized
 
-#### Tool Execution (`@server.call_tool()`)
-- Accept `name: str` and `arguments: dict` parameters
-- Return `list[TextContent]` for MCP protocol compliance
-- Create mock request objects using `SimpleNamespace(name=name, arguments=arguments)`
-- Delegate to class methods and extract content from `CallToolResult`
+#### Tool Execution (`on_call_tool` callback)
+- `handle_call_tool(ctx, params)` delegates to `HANAMCPServer.call_tool(params)`, where `params: CallToolRequestParams` carries `.name` and `.arguments` directly — no request-object shimming required
+- Returns `CallToolResult` (not a bare `list[TextContent]`) for MCP protocol compliance
+- Delegate to class methods and return the resulting `CallToolResult`
 - Handle unknown tools with proper error responses
 
 ### Server Lifecycle Management
@@ -95,7 +94,7 @@ Implement a Model Context Protocol (MCP) server that provides SAP HANA database 
 
 ### Class Structure
 - Create `HANAMCPServer` class with async methods for each tool
-- Store global instance reference in constructor for decorator access
+- Store global instance reference in constructor for callback access
 - Initialize `self.cursor = None` in constructor to track the active cursor for cancel support
 - Implement proper MCP protocol response types (`CallToolResult` with `TextContent`)
 - Handle all exceptions and return proper error responses with `isError=True`
@@ -189,7 +188,7 @@ Implement a Model Context Protocol (MCP) server that provides SAP HANA database 
 
 ### Required Python Packages
 - `hdbcli` - SAP HANA Python database driver
-- `mcp` - Model Context Protocol Python SDK
+- `mcp>=2.0.0` - Model Context Protocol Python SDK (2.0's `Server` takes `on_list_tools`/`on_call_tool` constructor callbacks; pre-2.0 releases used `@server.list_tools()`/`@server.call_tool()` decorators instead and are incompatible with this implementation)
 - `python-dotenv` - Environment variable loading from .env files
 - `asyncio` - Asynchronous programming support
 - `logging` - Python standard logging
@@ -203,7 +202,7 @@ Implement a Model Context Protocol (MCP) server that provides SAP HANA database 
 ## Implementation Notes
 
 ### Key Design Decisions
-1. **Hybrid Architecture**: Combines clean decorator syntax with organized class structure
+1. **Callback Architecture**: Combines `mcp` 2.0's constructor-callback API with organized class structure
 2. **Native Async Driver**: `dbapi.set_async_mode(True)` enables coroutines throughout — no `run_in_executor` wrappers needed
 3. **Lazy Loading**: Database connections created only when needed
 4. **Environment-First**: All configuration via environment variables for security
@@ -227,7 +226,7 @@ This specification provides the complete blueprint for recreating the HANA MCP s
 
 **The specification is divided into two main blocks as requested:**
 
-1. **MCP Server Functionality** - Protocol handling, decorators, lifecycle management
+1. **MCP Server Functionality** - Protocol handling, constructor callbacks, lifecycle management
 2. **HANA Database Functionality** - Connection management, tool implementation, resource handling
 
 You can use this specification to recreate the exact same Python script with all the architectural decisions, implementation details, and behavior patterns preserved.
