@@ -68,11 +68,11 @@ class HANAMCPServer:
             'sslValidateCertificate': os.getenv('HANA_VALIDATE_CERT', 'false').lower() == 'true',
             'connectTimeout': 10000  # milliseconds timeout constant
         }
-        
+
         # Store instance reference for decorator functions
         global hana_instance
         hana_instance = self
-    
+
     async def _get_connection(self) -> dbapi.Connection:
         """Get or create database connection"""
         if self.connection is None or not await self._is_connection_alive():
@@ -100,7 +100,7 @@ class HANAMCPServer:
                 return True
         except Exception:
             return False
-    
+
     async def list_tools(self, params: Optional[PaginatedRequestParams]) -> ListToolsResult:
         """List available tools"""
         tools = [
@@ -153,7 +153,7 @@ class HANAMCPServer:
             )
         ]
         return ListToolsResult(tools=tools)
-    
+
     async def call_tool(self, params: CallToolRequestParams) -> CallToolResult:
         """Handle tool calls"""
         try:
@@ -173,16 +173,16 @@ class HANAMCPServer:
                 content=[TextContent(type="text", text=f"Error: {str(e)}")],
                 isError=True
             )
-    
+
     async def _execute_query(self, args: Dict[str, Any]) -> CallToolResult:
         """Execute a SQL query"""
         query = args.get("query")
         parameters = args.get("parameters", [])
         max_rows = args.get("max_rows")
-        
+
         if not query:
             raise ValueError("Query is required")
-        
+
         conn = await self._get_connection()
         cursor = conn.cursor()
         self.cursor = cursor
@@ -221,7 +221,7 @@ class HANAMCPServer:
                 # No result set — show affected rows
                 affected_rows = cursor.rowcount
                 result_text = f"Query executed successfully. Affected rows: {affected_rows}"
-            
+
             # Add HANA-specific performance metrics and warnings
             try:
                 perf_info = []
@@ -233,7 +233,7 @@ class HANAMCPServer:
                     perf_info.append(f"Memory usage: {cursor.server_memory_usage()} B")
                 if perf_info:
                     result_text += f"\n\nPerformance: {', '.join(perf_info)}"
-                
+
                 # Check for warnings
                 if hasattr(cursor, 'haswarning') and cursor.haswarning():
                     warning = cursor.getwarning()
@@ -241,14 +241,14 @@ class HANAMCPServer:
             except Exception:
                 # Ignore performance metric errors - not critical
                 pass
-            
+
             return CallToolResult(
                 content=[TextContent(type="text", text=result_text)]
             )
         finally:
             self.cursor = None
             await cursor.close()
-    
+
     async def _show_config(self, args: Dict[str, Any]) -> CallToolResult:
         """Show database configuration"""
         config_text = "HANA Database Configuration:\n"
@@ -259,14 +259,14 @@ class HANAMCPServer:
         config_text += f"Autocommit: {self.connection_params['autocommit']}\n"
         config_text += f"Encrypt: {self.connection_params.get('encrypt', 'Not set')}\n"
         config_text += f"SSL Validate Cert: {self.connection_params.get('sslValidateCertificate', 'Not set')}\n"
-        
+
         # Optional configuration variables
         config_text += f"Connection Timeout: {self.connection_params.get('connectTimeout', 'Not set')} ms\n"
-        
+
         # Environment-based optional settings
         config_text += f"Log Level: {log_level}\n"
         config_text += f"File Logging: {use_file_logging}\n"
-        
+
         # Only check connection status if connection already exists (don't trigger new connection)
         if self.connection is not None:
             config_text += f"Connection Status: {'Connected' if await self._is_connection_alive() else 'Disconnected'}\n"
@@ -287,14 +287,14 @@ class HANAMCPServer:
             except Exception:
                 # Ignore errors getting connection info
                 pass
-        
+
         # Remove trailing newline
         config_text = config_text.rstrip()
-        
+
         return CallToolResult(
             content=[TextContent(type="text", text=config_text)]
         )
-    
+
     async def _test_connection(self, args: Dict[str, Any]) -> CallToolResult:
         """Test database connection"""
         try:
@@ -303,10 +303,10 @@ class HANAMCPServer:
             await cursor.execute("SELECT CURRENT_USER, CURRENT_TIMESTAMP FROM DUMMY")
             result = await cursor.fetchone()
             await cursor.close()
-            
+
             return CallToolResult(
                 content=[TextContent(
-                    type="text", 
+                    type="text",
                     text=f"✓ Connection successful!\nUser: {result[0]}\nTimestamp: {result[1]}"
                 )]
             )
@@ -315,7 +315,7 @@ class HANAMCPServer:
                 content=[TextContent(type="text", text=f"✗ Connection failed: {str(e)}")],
                 isError=True
             )
-    
+
     async def _cancel_query(self, args: Dict[str, Any]) -> CallToolResult:
         """Cancel any currently running query"""
         try:
@@ -377,7 +377,7 @@ async def main():
         logger.info("=== MCP Server Starting ===")
         HANAMCPServer()
         logger.info("=== Server instance created ===")
-        
+
         async with stdio_server() as (read_stream, write_stream):
             logger.info("=== STDIO server ready ===")
             logger.info("=== Starting MCP server run ===")
@@ -400,5 +400,10 @@ async def main():
         logger.error(f"=== Traceback: {traceback.format_exc()} ===")
         raise
 
-if __name__ == "__main__":
+
+def cli_main():
     asyncio.run(main())
+
+
+if __name__ == "__main__":
+    cli_main()

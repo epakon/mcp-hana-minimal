@@ -1,8 +1,7 @@
 {
   "mcpServers": {
     "hana-mcp-minimal": {
-      "command": "python3",
-      "args": ["/Users/<user>/workspace/hana-mcp-minimal/hana_mcp_server.py"],
+      "command": "mcp-hana-minimal",
       "env": {
         "HANA_HOST": "your-hana-host.com",
         "HANA_PORT": "your-port",

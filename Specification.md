@@ -1,5 +1,5 @@
 # HANA MCP Server Implementation Specification
-*Reverse-engineered from existing `hana_mcp_server.py` code*
+*Reverse-engineered from existing `src/mcp_hana_minimal/server.py` code*
 
 ## Project Overview
 Implement a Model Context Protocol (MCP) server that provides SAP HANA database connectivity tools. The server uses the `mcp` 2.0 SDK's constructor-callback architecture combined with class-based organization for maintainable, production-ready code.

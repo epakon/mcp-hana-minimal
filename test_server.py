@@ -7,7 +7,7 @@ Tests basic functionality without MCP protocol
 import asyncio
 import os
 import sys
-from hana_mcp_server import HANAMCPServer
+from mcp_hana_minimal.server import HANAMCPServer
 from dotenv import load_dotenv
 
 def test_server():

@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mcp-hana-minimal"
+version = "1.0.0"
+description = "Minimal MCP server providing SAP HANA database connectivity via hdbcli"
+requires-python = ">=3.10"
+dependencies = [
+    "hdbcli>=2.10.0",
+    "python-dotenv>=1.0.0",
+    "mcp[cli]>=2.0.0,<3.0.0",
+]
+
+[project.scripts]
+mcp-hana-minimal = "mcp_hana_minimal.server:cli_main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

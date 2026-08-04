@@ -16,17 +16,18 @@ A lightweight Model Context Protocol (MCP) server for SAP HANA database connecti
 
 ## Installation
 
-1. **Clone/Download** this project
-2. **Install dependencies**:
-   ```bash
-   pip install -r requirements.txt
-   ```
+```bash
+pip install "git+ssh://git@gitlab.com/booking-com/personal/konstantin.epanov/mcp-hana-minimal.git@main"
+```
 
-3. **Configure environment variables**:
-   ```bash
-   cp .env.example .env
-   # Edit .env with your HANA credentials
-   ```
+> To pin a specific released version instead of tracking `main`, replace `@main` with a tag, e.g. `@v1.0.0`.
+
+Then configure your HANA connection details:
+
+```bash
+cp .env.example .env
+# Edit .env with your HANA credentials
+```
 
 ## Configuration
 
@@ -47,7 +48,7 @@ HANA_VALIDATE_CERT=false
 ### Running the Server
 
 ```bash
-python hana_mcp_server.py
+mcp-hana-minimal
 ```
 
 ### MCP Client Configuration
@@ -58,8 +59,7 @@ Add this to your MCP client configuration (e.g., Claude Desktop, Windsurf):
 {
   "mcpServers": {
     "hana-mcp-minimal": {
-      "command": "python",
-      "args": ["path/to/hana_mcp_server.py"],
+      "command": "mcp-hana-minimal",
       "env": {
         "HANA_HOST": "your-hana-host.com",
         "HANA_PORT": "your-port",
@@ -145,7 +145,7 @@ SELECT * FROM SYS.OBJECT_DEPENDENCIES WHERE BASE_OBJECT_NAME = 'YOUR_OBJECT';
 4. Use `hana_test_connection` tool to diagnose
 
 ### MCP Client Issues
-1. Verify Python path in MCP configuration
+1. Verify `mcp-hana-minimal` resolves on `PATH` in the MCP configuration, or use its absolute path
 2. Check that all dependencies are installed
 3. Ensure environment variables are properly set
 

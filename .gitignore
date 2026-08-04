@@ -3,6 +3,10 @@
 
 # Python
 __pycache__/
+.venv/
+*.egg-info/
+build/
+dist/
 
 # Logs
 hana_mcp_server.log

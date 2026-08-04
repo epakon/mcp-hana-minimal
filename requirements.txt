@@ -1,4 +1,0 @@
-hdbcli>=2.10.0
-python-dotenv>=1.0.0
-mcp>=2.0.0
-mcp[cli]>=2.0.0
