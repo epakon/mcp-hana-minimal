@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=68", "setuptools-scm>=8"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "mcp-hana-minimal"
-version = "1.0.0"
+dynamic = ["version"]
 description = "Minimal MCP server providing SAP HANA database connectivity via hdbcli"
 requires-python = ">=3.10"
 dependencies = [
@@ -18,3 +18,7 @@ mcp-hana-minimal = "mcp_hana_minimal.server:cli_main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools_scm]
+# Derives the package version from git tags (e.g. v1.0.1 -> 1.0.1) instead of
+# a manually-maintained version string here.
